@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Solar: Edição Dala De Carvalho</title>
+    <style>
+        :root {
+            --bg-color: #050508;
+            --panel-bg: rgba(10, 15, 30, 0.90);
+            --accent: #00d2ff;
+            --user-color: #ffbd2e; /* Cor Dourada para o Admin */
+            --text: #e0e0e0;
+            --ai-msg-bg: rgba(0, 210, 255, 0.1);
+            --user-msg-bg: rgba(255, 189, 46, 0.15);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text);
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* UI Overlay */
+        .ui-layer {
+            position: absolute;
+            pointer-events: none;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .hud-panel {
+            pointer-events: auto;
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+        }
+
+        /* Menu Button */
+        .menu-btn {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: var(--panel-bg);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            font-size: 1.4rem;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            cursor: pointer;
+            backdrop-filter: blur(12px);
+            pointer-events: auto;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 10px rgba(0, 210, 255, 0.1);
+        }
+
+        .menu-btn:hover {
+            background: rgba(0, 210, 255, 0.2);
+            transform: scale(1.05);
+        }
+
+        /* Controls Container (Hamburger Menu) */
+        .controls {
+            position: absolute;
+            top: 75px;
+            left: 20px;
+            width: 320px;
+            max-height: calc(100vh - 100px);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            
+            transform: translateX(-150%);
+            opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+            z-index: 999;
+            overflow: hidden; /* Prevent spill */
+        }
+
+        .controls.open {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        /* User Identity Header */
+        .user-identity {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 10px;
+            margin-bottom: 5px;
+        }
+
+        .user-avatar {
+            width: 30px;
+            height: 30px;
+            background: var(--user-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #000;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+
+        .user-info h2 {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--user-color);
+        }
+
+        .user-info span {
+            font-size: 0.7rem;
+            color: #889;
+            text-transform: uppercase;
+        }
+
+        /* Controls Section */
+        .control-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        label {
+            font-size: 0.8rem;
+            color: #889;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        button.action-btn {
+            background: rgba(0, 210, 255, 0.15);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        button.action-btn:hover {
+            background: var(--accent);
+            color: #000;
+        }
+
+        /* AI Chat Section */
+        .chat-section {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 250px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 5px;
+        }
+
+        .chat-header {
+            font-size: 0.8rem;
+            color: var(--accent);
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .chat-window {
+            flex-grow: 1;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            padding: 10px;
+            overflow-y: auto;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            height: 200px; /* Fixed height for scroll */
+        }
+
+        .message {
+            padding: 8px;
+            border-radius: 4px;
+            max-width: 90%;
+            line-height: 1.4;
+        }
+
+        .message.ai {
+            background: var(--ai-msg-bg);
+            align-self: flex-start;
+            border-left: 2px solid var(--accent);
+        }
+
+        .message.user {
+            background: var(--user-msg-bg);
+            align-self: flex-end;
+            border-right: 2px solid var(--user-color);
+            text-align: right;
+        }
+
+        .chat-input-area {
+            display: flex;
+            gap: 5px;
+        }
+
+        #chatInput {
+            flex-grow: 1;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 6px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+        
+        #chatInput:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        #chatSend {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            border-radius: 4px;
+            padding: 0 10px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Scrollbar styling */
+        .chat-window::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-window::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+
+        /* Planet Info Popup */
+        #info-panel {
+            display: none;
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            width: 280px;
+            z-index: 998;
+        }
+
+        .data-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .planet-swatch {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px currentColor;
+            margin-right: 10px;
+        }
+
+        .date-display {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            color: rgba(255,255,255,0.7);
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.5);
+        }
+
+        /* Mobile tweaks */
+        @media (max-width: 768px) {
+            .controls {
+                width: calc(100% - 40px);
+                max-height: 80vh;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="solarSystem"></canvas>
+
+    <div class="ui-layer">
+        
+        <button id="menuBtn" class="menu-btn" title="Menu e IA">☰</button>
+
+        <!-- Menu Hambúrguer Expandido -->
+        <div class="hud-panel controls" id="controlsPanel">
+            
+            <!-- Identidade do Utilizador -->
+            <div class="user-identity">
+                <div class="user-avatar">DC</div>
+                <div class="user-info">
+                    <h2>Dala De Carvalho</h2>
+                    <span>Comandante da Missão</span>
+                </div>
+            </div>
+
+            <!-- Controlos de Simulação -->
+            <div class="control-section">
+                <div class="control-group">
+                    <label>Velocidade: <span id="speedVal">10 dias/seg</span></label>
+                    <input type="range" id="speedRange" min="0" max="100" value="10" step="1">
+                </div>
+                <div class="control-group">
+                    <label>Zoom: <span id="zoomVal">40%</span></label>
+                    <input type="range" id="zoomRange" min="5" max="500" value="40">
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 5px;">
+                    <button id="btnPause" class="action-btn" style="flex:1">⏸ Pausa</button>
+                    <button id="btnReset" class="action-btn" style="flex:1">⟲ Reset</button>
+                </div>
+            </div>
+
+            <!-- Chat IA -->
+            <div class="chat-section">
+                <div class="chat-header">
+                    <span>COSMOS A.I.</span>
+                    <span style="font-size: 0.7rem; opacity: 0.7;">Online</span>
+                </div>
+                <div class="chat-window" id="chatWindow">
+                    <div class="message ai">
+                        Olá Comandante Carvalho. O Sistema Solar está carregado e pronto para exploração. Em que posso ajudar?
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="chatInput" placeholder="Ex: Onde está Marte?">
+                    <button id="chatSend">></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Painel de Detalhes do Planeta -->
+        <div id="info-panel" class="hud-panel">
+            <div style="display:flex; align-items:center; margin-bottom:10px;">
+                <div id="info-swatch" class="planet-swatch"></div>
+                <h2 id="info-name" style="margin:0; text-transform:uppercase;">Terra</h2>
+            </div>
+            <div id="info-content"></div>
+            <button id="btnCloseInfo" class="action-btn" style="width:100%; margin-top:10px;">Fechar</button>
+        </div>
+
+        <div class="date-display">
+            Data: <span id="dateText">Ano 1, Dia 1</span>
+        </div>
+        
+        <div class="legend">
+            Escala orbital real (UA).
+        </div>
+    </div>
+
+    <script>
+        // --- Identidade do Utilizador ---
+        const USER = {
+            name: "Dala De Carvalho",
+            role: "Administrador do Sistema"
+        };
+
+        const canvas = document.getElementById('solarSystem');
+        const ctx = canvas.getContext('2d');
+
+        // --- Configuração ---
+        const CONFIG = {
+            baseScale: 100, 
+            sunRadius: 20, 
+            G: 0.0001
+        };
+
+        // Estado
+        let state = {
+            width: window.innerWidth,
+            height: window.innerHeight,
+            cx: window.innerWidth / 2,
+            cy: window.innerHeight / 2,
+            zoom: 0.4,
+            offsetX: 0,
+            offsetY: 0,
+            daysPerSecond: 10,
+            paused: false,
+            simulationDay: 0,
+            selectedBody: null,
+            dragStart: null
+        };
+
+        // Dados do Sistema Solar
+        const bodies = [
+            { id: 'sun', name: 'Sol', color: '#FDB813', glow: '#FFD700', distance: 0, radius: 696340, period: 0, temp: '5,500 °C', desc: 'A estrela central.' },
+            { id: 'mercury', name: 'Mercúrio', color: '#A5A5A5', distance: 0.39, radius: 2439, period: 0.24, temp: '167 °C', desc: 'O planeta mais rápido.' },
+            { id: 'venus', name: 'Vénus', color: '#E3BB76', distance: 0.72, radius: 6051, period: 0.62, temp: '464 °C', desc: 'Atmosfera tóxica e quente.' },
+            { id: 'earth', name: 'Terra', color: '#22A6B3', distance: 1.00, radius: 6371, period: 1.00, temp: '15 °C', desc: 'A nossa casa.', moons: [{dist:0.1, speed:12, color:'#DDD'}] },
+            { id: 'mars', name: 'Marte', color: '#FF6B6B', distance: 1.52, radius: 3389, period: 1.88, temp: '-65 °C', desc: 'O Planeta Vermelho.' },
+            { id: 'jupiter', name: 'Júpiter', color: '#D4A373', stripes: true, distance: 5.20, radius: 69911, period: 11.86, temp: '-110 °C', desc: 'O gigante gasoso.' },
+            { id: 'saturn', name: 'Saturno', color: '#E0C097', rings: true, distance: 9.58, radius: 58232, period: 29.45, temp: '-140 °C', desc: 'O senhor dos anéis.' },
+            { id: 'uranus', name: 'Úrano', color: '#7DE3F4', distance: 19.22, radius: 25362, period: 84.02, temp: '-195 °C', desc: 'O gigante gelado.' },
+            { id: 'neptune', name: 'Neptuno', color: '#30336B', distance: 30.05, radius: 24622, period: 164.79, temp: '-200 °C', desc: 'Ventos supersónicos.' }
+        ];
+
+        // Inicialização dos corpos
+        bodies.forEach(body => {
+            body.angle = Math.random() * Math.PI * 2;
+            body.visualRadius = body.id === 'sun' ? CONFIG.sunRadius : Math.max(3, Math.log(body.radius) * 1.5);
+            body.x = 0; body.y = 0;
+        });
+
+        // Asteroides e Estrelas
+        const asteroids = Array(300).fill().map(() => ({
+            angle: Math.random() * Math.PI * 2,
+            dist: 2.3 + Math.random() * 1.0,
+            size: Math.random() * 1.5 + 0.5
+        }));
+
+        const stars = Array(800).fill().map(() => ({
+            x: Math.random() * 3000 - 1500,
+            y: Math.random() * 3000 - 1500,
+            size: Math.random() * 1.5,
+            opacity: Math.random()
+        }));
+
+        // --- Lógica da IA (Simulada) ---
+        function processAIQuery(input) {
+            const lowerInput = input.toLowerCase();
+            
+            // 1. Identidade
+            if (lowerInput.includes('quem sou') || lowerInput.includes('meu nome')) {
+                return `Tu és ${USER.name}, o ${USER.role}. Eu respondo aos teus comandos.`;
+            }
+            if (lowerInput.includes('quem és') || lowerInput.includes('tua função')) {
+                return "Eu sou a COSMOS A.I., integrada na tua nave de comando para monitorizar o sistema solar em tempo real.";
+            }
+
+            // 2. Comandos de Sistema
+            if (lowerInput.includes('pausa') || lowerInput.includes('parar')) {
+                if (!state.paused) document.getElementById('btnPause').click();
+                return "Simulação pausada, Comandante.";
+            }
+            if (lowerInput.includes('iniciar') || lowerInput.includes('continuar')) {
+                if (state.paused) document.getElementById('btnPause').click();
+                return "A retomar a simulação orbital.";
+            }
+            if (lowerInput.includes('reset') || lowerInput.includes('reiniciar')) {
+                document.getElementById('btnReset').click();
+                return "Parâmetros visuais restaurados para o padrão.";
+            }
+
+            // 3. Dados Planetários
+            const foundBody = bodies.find(b => lowerInput.includes(b.name.toLowerCase()));
+            
+            if (foundBody) {
+                // Focar no planeta se solicitado
+                if (lowerInput.includes('ver') || lowerInput.includes('focar') || lowerInput.includes('mostra')) {
+                    state.selectedBody = foundBody;
+                    selectBody(foundBody);
+                    // Centralizar camera (simplificado)
+                    state.offsetX = -foundBody.x / state.zoom;
+                    state.offsetY = -foundBody.y / state.zoom;
+                    return `A centrar visualização em ${foundBody.name}.`;
+                }
+
+                if (lowerInput.includes('distância')) {
+                    return `${foundBody.name} está a ${foundBody.distance} UA do Sol.`;
+                }
+                
+                if (lowerInput.includes('temperatura') || lowerInput.includes('quente')) {
+                    return `A temperatura média em ${foundBody.name} é de ${foundBody.temp}.`;
+                }
+
+                return `${foundBody.name}: ${foundBody.desc} Diâmetro de ${foundBody.radius.toLocaleString()}km. Orbita o Sol a cada ${foundBody.period} anos.`;
+            }
+
+            // 4. Resposta Genérica
+            const genericResponses = [
+                "Estou a monitorizar as órbitas. Todos os sistemas nominais.",
+                "Podes perguntar-me sobre qualquer planeta, ou pedir para 'focar' num objeto.",
+                `Comandante ${USER.name.split(' ')[0]}, recomendo observar a cintura de asteroides entre Marte e Júpiter.`,
+                "A escala de tempo atual permite visualizar a translação dos planetas exteriores."
+            ];
+            return genericResponses[Math.floor(Math.random() * genericResponses.length)];
+        }
+
+        // --- Gestão do Chat ---
+        const chatWindow = document.getElementById('chatWindow');
+        const chatInput = document.getElementById('chatInput');
+        const chatSend = document.getElementById('chatSend');
+
+        function addMessage(text, type) {
+            const div = document.createElement('div');
+            div.className = `message ${type}`;
+            div.innerText = text;
+            chatWindow.appendChild(div);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        function handleChat() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            addMessage(text, 'user');
+            chatInput.value = '';
+
+            // Delay para simular "pensamento"
+            setTimeout(() => {
+                const response = processAIQuery(text);
+                addMessage(response, 'ai');
+            }, 600);
+        }
+
+        chatSend.addEventListener('click', handleChat);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') handleChat();
+        });
+
+
+        // --- Motor Gráfico (Canvas) ---
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            state.width = canvas.width;
+            state.height = canvas.height;
+            state.cx = canvas.width / 2;
+            state.cy = canvas.height / 2;
+        }
+
+        function update(dt) {
+            if (state.paused) return;
+            state.simulationDay += state.daysPerSecond * dt;
+            
+            // Atualizar ângulos
+            bodies.forEach(body => {
+                if (body.period > 0) {
+                    const angularSpeed = (2 * Math.PI) / (body.period * 365.25);
+                    body.angle += angularSpeed * (state.daysPerSecond * dt);
+                }
+            });
+
+            // Data
+            const years = Math.floor(state.simulationDay / 365.25);
+            const days = Math.floor(state.simulationDay % 365.25);
+            document.getElementById('dateText').innerText = `Ano ${years + 1}, Dia ${days + 1}`;
+        }
+
+        function draw() {
+            ctx.fillStyle = '#050508';
+            ctx.fillRect(0, 0, state.width, state.height);
+            ctx.save();
+            ctx.translate(state.cx + state.offsetX, state.cy + state.offsetY);
+            ctx.scale(state.zoom, state.zoom);
+
+            // Estrelas
+            ctx.save();
+            const starScale = 1 / Math.sqrt(state.zoom);
+            stars.forEach(star => {
+                ctx.fillStyle = `rgba(255,255,255,${star.opacity})`;
+                let sx = star.x * (1/state.zoom*2);
+                let sy = star.y * (1/state.zoom*2);
+                ctx.beginPath();
+                ctx.arc(sx, sy, star.size * starScale, 0, Math.PI*2);
+                ctx.fill();
+            });
+            ctx.restore();
+
+            // Asteroides
+            ctx.fillStyle = '#666';
+            asteroids.forEach(ast => {
+                const curA = ast.angle + (state.simulationDay * 0.0005);
+                const r = ast.dist * CONFIG.baseScale;
+                ctx.beginPath();
+                ctx.arc(Math.cos(curA)*r, Math.sin(curA)*r, ast.size/state.zoom, 0, Math.PI*2);
+                ctx.fill();
+            });
+
+            // Planetas
+            bodies.forEach(body => {
+                const r = body.distance * CONFIG.baseScale;
+                
+                // Órbita
+                if (body.distance > 0) {
+                    ctx.beginPath();
+                    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+                    ctx.lineWidth = 1 / state.zoom;
+                    ctx.arc(0, 0, r, 0, Math.PI*2);
+                    ctx.stroke();
+                }
+
+                // Posição
+                const x = Math.cos(body.angle) * r;
+                const y = Math.sin(body.angle) * r;
+                body.x = x; body.y = y;
+
+                const vSize = body.visualRadius / Math.pow(state.zoom, 0.3);
+                body.currentRenderRadius = vSize;
+
+                // Desenho
+                if (body.id === 'sun') {
+                    const g = ctx.createRadialGradient(x,y,vSize/2,x,y,vSize*4);
+                    g.addColorStop(0, body.color);
+                    g.addColorStop(0.3, body.glow);
+                    g.addColorStop(1, 'transparent');
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(x,y,vSize*4,0,Math.PI*2); ctx.fill();
+                }
+
+                ctx.fillStyle = body.color;
+                ctx.beginPath(); ctx.arc(x,y,vSize,0,Math.PI*2); ctx.fill();
+
+                // Anéis (Saturno)
+                if (body.rings) {
+                    ctx.strokeStyle = 'rgba(200,180,150,0.5)';
+                    ctx.lineWidth = vSize * 0.5;
+                    ctx.beginPath();
+                    ctx.ellipse(x, y, vSize*2.2, vSize*0.6, body.angle+Math.PI/4, 0, Math.PI*2);
+                    ctx.stroke();
+                }
+
+                // Seleção
+                if (state.selectedBody === body) {
+                    ctx.strokeStyle = '#00d2ff';
+                    ctx.lineWidth = 2/state.zoom;
+                    ctx.beginPath(); ctx.arc(x,y,vSize*1.6,0,Math.PI*2); ctx.stroke();
+                }
+
+                // Nome (se zoom permitir)
+                if (state.zoom > 10/body.distance || state.selectedBody === body) {
+                    ctx.fillStyle = '#FFF';
+                    ctx.font = `${10/state.zoom+4}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(body.name, x, y + vSize + (15/state.zoom));
+                }
+            });
+
+            ctx.restore();
+            requestAnimationFrame(() => {
+                const now = Date.now();
+                update((now - lastTime)/1000);
+                lastTime = now;
+                draw();
+            });
+        }
+        let lastTime = Date.now();
+
+        // --- Interações ---
+        const menuBtn = document.getElementById('menuBtn');
+        const controlsPanel = document.getElementById('controlsPanel');
+
+        menuBtn.addEventListener('click', () => {
+            controlsPanel.classList.toggle('open');
+            menuBtn.innerHTML = controlsPanel.classList.contains('open') ? '✕' : '☰';
+        });
+
+        canvas.addEventListener('mousedown', e => {
+            state.dragStart = {x:e.clientX, y:e.clientY};
+            checkClick(e.clientX, e.clientY);
+        });
+        window.addEventListener('mouseup', () => state.dragStart = null);
+        window.addEventListener('mousemove', e => {
+            if (state.dragStart) {
+                state.offsetX += (e.clientX - state.dragStart.x) / state.zoom;
+                state.offsetY += (e.clientY - state.dragStart.y) / state.zoom;
+                state.dragStart = {x:e.clientX, y:e.clientY};
+            }
+        });
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.1 : 0.9;
+            state.zoom = Math.max(0.01, Math.min(10, state.zoom * factor));
+            document.getElementById('zoomRange').value = state.zoom * 100;
+            document.getElementById('zoomVal').innerText = Math.round(state.zoom*100)+'%';
+        });
+
+        function checkClick(mx, my) {
+            const wx = (mx - state.cx)/state.zoom - state.offsetX;
+            const wy = (my - state.cy)/state.zoom - state.offsetY;
+            
+            const clicked = bodies.find(b => {
+                const dist = Math.sqrt((wx-b.x)**2 + (wy-b.y)**2);
+                return dist < Math.max(b.currentRenderRadius*2, 20/state.zoom);
+            });
+            
+            if (clicked) selectBody(clicked);
+        }
+
+        function selectBody(body) {
+            state.selectedBody = body;
+            const p = document.getElementById('info-panel');
+            document.getElementById('info-name').innerText = body.name;
+            document.getElementById('info-swatch').style.background = body.color;
+            document.getElementById('info-swatch').style.boxShadow = `0 0 10px ${body.color}`;
+            document.getElementById('info-content').innerHTML = `
+                <div class="data-row"><span>Distância:</span> <span style="color:#fff">${body.distance} UA</span></div>
+                <div class="data-row"><span>Temp:</span> <span style="color:#fff">${body.temp}</span></div>
+                <div class="data-row"><span>Período:</span> <span style="color:#fff">${body.period} anos</span></div>
+                <p style="font-size:0.8rem; color:#ccc; margin-top:8px;">${body.desc}</p>
+            `;
+            p.style.display = 'block';
+        }
+
+        // UI Listeners
+        document.getElementById('speedRange').addEventListener('input', e => {
+            state.daysPerSecond = parseFloat(e.target.value);
+            document.getElementById('speedVal').innerText = state.daysPerSecond + ' dias/s';
+        });
+        document.getElementById('zoomRange').addEventListener('input', e => {
+            state.zoom = parseFloat(e.target.value)/100;
+            document.getElementById('zoomVal').innerText = e.target.value + '%';
+        });
+        document.getElementById('btnPause').addEventListener('click', function() {
+            state.paused = !state.paused;
+            this.innerText = state.paused ? '▶ Continuar' : '⏸ Pausa';
+        });
+        document.getElementById('btnReset').addEventListener('click', () => {
+            state.offsetX = 0; state.offsetY = 0; state.zoom = 0.4;
+            state.simulationDay = 0;
+        });
+        document.getElementById('btnCloseInfo').addEventListener('click', () => {
+            document.getElementById('info-panel').style.display = 'none';
+            state.selectedBody = null;
+        });
+
+        // Iniciar
+        window.addEventListener('resize', resize);
+        resize();
+        draw();
+
+    </script>
+</body>
+</html>
+
